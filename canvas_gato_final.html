@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>🎀 Triki Mágico 🎀</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@600&display=swap');
+    body {
+      background: radial-gradient(circle at center, #ffe6f9, #ffb6e6);
+      color: #ff4fc3;
+      font-family: 'Comfortaa', cursive;
+      max-width: 960px;
+      margin: 0 auto;
+      text-align: center;
+      padding: 20px;
+    }
+
+    h1 {
+      text-shadow: 0 0 20px #ff80d5, 0 0 40px #ffa0e0;
+      font-size: 40px;
+      margin-bottom: 10px;
+      color: #ff1493;
+    }
+
+    #scoreboard {
+      display: flex;
+      justify-content: center;
+      gap: 50px;
+      margin-bottom: 20px;
+      font-size: 20px;
+      flex-wrap: wrap;
+    }
+
+    .score {
+      padding: 10px 25px;
+      border: 2px solid #ff6fcf;
+      border-radius: 15px;
+      box-shadow: 0 0 25px #ffb3e6;
+      background: rgba(255, 192, 203, 0.2);
+      color: #ff1493;
+    }
+
+    #miCanvas {
+      border: solid 4px #ff80d5;
+      background: linear-gradient(135deg, #ffe0f5, #ffd1f0);
+      box-shadow: 0 0 50px #ffa0e0;
+      transition: 0.3s;
+      max-width: 100%;
+      height: auto;
+    }
+
+    #miCanvas:hover {
+      box-shadow: 0 0 80px #ff80d5;
+    }
+
+    #botonReiniciar {
+      margin-top: 15px;
+      padding: 12px 30px;
+      font-size: 18px;
+      color: white;
+      background: linear-gradient(90deg, #ff66b2, #ff99cc, #ff66b2);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      text-shadow: 0 0 10px #ff1493;
+      box-shadow: 0 0 20px #ff80d5;
+      transition: all 0.3s ease;
+      font-family: 'Comfortaa', cursive;
+    }
+
+    #botonReiniciar:hover {
+      transform: scale(1.1);
+      box-shadow: 0 0 40px #ff80d5;
+    }
+
+    select {
+      margin-top: 20px;
+      padding: 10px;
+      font-size: 16px;
+      background: white;
+      color: #ff4fc3;
+      border: 2px solid #ff80d5;
+      border-radius: 8px;
+      box-shadow: 0 0 15px #ffb3e6;
+      font-family: 'Comfortaa', cursive;
+    }
+
+    @media (max-width: 600px) {
+      h1 { font-size: 28px; }
+      #scoreboard { gap: 20px; font-size: 16px; }
+    }
+  </style>
+
+  <script>
+    var ctx, canvas;
+    var fichas_array = [];
+    var COLUMNAS = 3;
+    var RENGLONES = 3;
+    var fichas_X = 0;
+    var fichas_O = 0;
+    var tiradas = 0;
+    var gameOver = false;
+    var largo = 120;
+    var puntosJugador = 0;
+    var puntosMaquina = 0;
+    var modo = "jugador"; // 'jugador' o 'maquina'
+    var turno = "X";
+
+    function Ficha(x, y, w, h, i, ren, col) {
+      this.x = x;
+      this.y = y;
+      this.w = w;
+      this.h = h;
+      this.i = i;
+      this.ren = ren;
+      this.col = col;
+      this.peso = 0;
+      this.valor = "";
+      this.pinta = pintaFicha;
+    }
+
+    function pintaFicha(valor) {
+      this.valor = valor;
+      ctx.font = "bold 100px Comfortaa";
+      ctx.shadowColor = "#ff66cc";
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = valor === "X" ? "#ff1493" : "#ba55d3";
+      ctx.fillText(valor, this.x + 35, this.y + 100, this.w, this.h);
+      ctx.shadowBlur = 0;
+    }
+
+    function gato() {
+      ctx.fillStyle = "#ffcce6";
+      ctx.strokeStyle = "#ff80d5";
+      ctx.lineWidth = 10;
+
+      ctx.beginPath();
+      ctx.moveTo(410, 20); ctx.lineTo(410, 420); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(550, 20); ctx.lineTo(550, 420); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(280, 150); ctx.lineTo(680, 150); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(280, 290); ctx.lineTo(680, 290); ctx.stroke();
+
+      fichas_array = [];
+      let i = 0;
+      for (let r = 0; r < RENGLONES; r++) {
+        for (let c = 0; c < COLUMNAS; c++) {
+          fichas_array.push(new Ficha(280 + 140 * c, 20 + 140 * r, largo, largo, i, r, c));
+          i++;
+        }
+      }
+    }
+
+    function mensaje(cadena) {
+      ctx.clearRect(0, 420, canvas.width, 100);
+      ctx.font = "bold 36px Comfortaa";
+      ctx.fillStyle = "#ff1493";
+      ctx.shadowColor = "#ff80d5";
+      ctx.shadowBlur = 20;
+      var lon = (canvas.width - (20 * cadena.length)) / 2;
+      ctx.fillText(cadena, lon, 470);
+      ctx.shadowBlur = 0;
+    }
+
+    function ajustar(xx, yy) {
+      var posCanvas = canvas.getBoundingClientRect();
+      return { x: xx - posCanvas.left, y: yy - posCanvas.top };
+    }
+
+    function buscaFicha(ren, col) {
+      return fichas_array.find(f => f.ren === ren && f.col === col);
+    }
+
+    function selecciona(e) {
+      if (gameOver) return;
+      var pos = ajustar(e.clientX, e.clientY);
+      var x = pos.x, y = pos.y;
+
+      for (var i = 0; i < fichas_array.length; i++) {
+        var ficha = fichas_array[i];
+        if ((x > ficha.x) && (x < ficha.x + ficha.w) && (y > ficha.y) && (y < ficha.y + ficha.h)) {
+          if (ficha.valor == "") {
+            tiradas++;
+            ficha.pinta(turno);
+            revisarEstado();
+
+            if (!gameOver) {
+              if (modo === "maquina" && turno === "X") {
+                mensaje("🎀 Pensando...");
+                setTimeout(tiraMaquina, 800);
+              } else {
+                turno = turno === "X" ? "O" : "X";
+                mensaje(`🎀 Turno: ${turno} 🎀`);
+              }
+            }
+            return;
+          }
+        }
+      }
+    }
+
+    function revisarEstado() {
+      verificaRenglones();
+      verificaColumnas();
+      verificaDiagonal1();
+      verificaDiagonal2();
+
+      if (!gameOver && tiradas >= 9) {
+        mensaje("🎀 ¡Empate! 🎀");
+        gameOver = true;
+        canvas.removeEventListener("click", selecciona, false);
+      }
+    }
+
+    function verificaFin(O, X) {
+      if (X == 3) {
+        mensaje("🎀 ¡Gana X! 🎀");
+        puntosJugador++;
+        actualizarPuntaje();
+        gameOver = true;
+        return true;
+      }
+      if (O == 3) {
+        mensaje("🎀 ¡Gana O! 🎀");
+        puntosMaquina++;
+        actualizarPuntaje();
+        gameOver = true;
+        return true;
+      }
+      return false;
+    }
+
+    function verificaRenglones() {
+      for (i = 0; i < RENGLONES && !gameOver; i++) {
+        fichas_X = 0; fichas_O = 0;
+        for (j = 0; j < COLUMNAS; j++) {
+          let ficha = buscaFicha(i, j);
+          if (ficha.valor == "X") fichas_X++;
+          if (ficha.valor == "O") fichas_O++;
+        }
+        if (verificaFin(fichas_O, fichas_X)) return;
+      }
+    }
+
+    function verificaColumnas() {
+      for (j = 0; j < COLUMNAS && !gameOver; j++) {
+        fichas_X = 0; fichas_O = 0;
+        for (i = 0; i < RENGLONES; i++) {
+          let ficha = buscaFicha(i, j);
+          if (ficha.valor == "X") fichas_X++;
+          if (ficha.valor == "O") fichas_O++;
+        }
+        if (verificaFin(fichas_O, fichas_X)) return;
+      }
+    }
+
+    function verificaDiagonal1() {
+      fichas_X = 0; fichas_O = 0;
+      for (i = 0; i < RENGLONES; i++) {
+        let ficha = buscaFicha(i, i);
+        if (ficha.valor == "X") fichas_X++;
+        if (ficha.valor == "O") fichas_O++;
+      }
+      verificaFin(fichas_O, fichas_X);
+    }
+
+    function verificaDiagonal2() {
+      fichas_X = 0; fichas_O = 0;
+      j = 2;
+      for (i = 0; i < RENGLONES; i++) {
+        let ficha = buscaFicha(i, j);
+        if (ficha.valor == "X") fichas_X++;
+        if (ficha.valor == "O") fichas_O++;
+        j--;
+      }
+      verificaFin(fichas_O, fichas_X);
+    }
+
+    function tiraMaquina() {
+      if (gameOver) return;
+      var vacias = fichas_array.filter(f => f.valor == "");
+      if (vacias.length === 0) return;
+      var ficha = vacias[Math.floor(Math.random() * vacias.length)];
+      ficha.pinta("O");
+      tiradas++;
+      revisarEstado();
+      if (!gameOver) {
+        turno = "X";
+        mensaje("🎀 Tu turno 🎀");
+      }
+    }
+
+    function reiniciarJuego() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      fichas_array = [];
+      fichas_X = fichas_O = 0;
+      tiradas = 0;
+      gameOver = false;
+      turno = "X";
+      gato();
+      mensaje("🎀 Empieza el juego 🎀");
+      canvas.addEventListener("click", selecciona, false);
+    }
+
+    function actualizarPuntaje() {
+      document.getElementById("puntosJugador").textContent = puntosJugador;
+      document.getElementById("puntosMaquina").textContent = puntosMaquina;
+    }
+
+    function cambiarModo(sel) {
+      modo = sel.value;
+      reiniciarJuego();
+      mensaje(`🎀 Modo: ${modo === "maquina" ? "Jugador vs Máquina" : "Jugador vs Jugador"} 🎀`);
+    }
+
+    window.onload = function () {
+      canvas = document.getElementById("miCanvas");
+      if (canvas && canvas.getContext) {
+        ctx = canvas.getContext("2d");
+        if (ctx) {
+          gato();
+          mensaje("🎀 Empieza el juego 🎀");
+          canvas.addEventListener("click", selecciona, false);
+          actualizarPuntaje();
+        }
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <h1>🎀 TRIKI MÁGICO 🎀</h1>
+
+  <div id="scoreboard">
+    <div class="score">🌟 X: <span id="puntosJugador">0</span></div>
+    <div class="score">💜 O: <span id="puntosMaquina">0</span></div>
+  </div>
+
+  <select onchange="cambiarModo(this)">
+    <option value="jugador">🎀 Dos Jugadores</option>
+    <option value="maquina" selected>🎀 Contra Máquina</option>
+  </select>
+
+  <canvas id="miCanvas" width="960" height="500">Tu navegador no soporta CANVAS</canvas>
+  <br>
+  <button id="botonReiniciar" onclick="reiniciarJuego()">🔄 Reiniciar ronda</button>
+</body>
+</html>
